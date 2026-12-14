@@ -29,6 +29,7 @@ async function unsubscribe(token: string | null) {
 // to check them, so a link alone must not unsubscribe anybody.)
 export async function GET(request: Request) {
   const token = new URL(request.url).searchParams.get("token") ?? ""
+  if (token === "test") return page("This was a test email, so this link doesn't unsubscribe anyone. In the real monthly email, this is where subscribers stop the emails.")
   if (!/^[a-f0-9]{32,80}$/.test(token)) return page("This unsubscribe link is not valid.")
   return page(
     "Stop receiving the monthly email with new photographs?",
@@ -39,6 +40,7 @@ export async function GET(request: Request) {
 // The button above, and the one-click unsubscribe that mail apps like Gmail offer, both land here.
 export async function POST(request: Request) {
   const token = new URL(request.url).searchParams.get("token")
+  if (token === "test") return page("This was a test email, so nobody was unsubscribed.")
   const ok = await unsubscribe(token)
   return page(ok ? "You're unsubscribed. You won't get any more emails." : "This unsubscribe link is not valid.")
 }
