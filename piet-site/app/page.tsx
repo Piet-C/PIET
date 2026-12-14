@@ -548,8 +548,8 @@ export default function Home() {
 
           <div className="md:hidden">
             <div className="flex items-center justify-between gap-3">
-              <h1 className="text-lg font-medium tracking-[0.24em] text-white">PIET WORLD</h1>
-              <div className="flex items-center gap-3">
+              <h1 className="shrink-0 whitespace-nowrap text-base font-medium tracking-[0.18em] text-white">PIET WORLD</h1>
+              <div className="flex min-w-0 items-center gap-2.5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <button onClick={() => setView((cur) => cur === "sphere" ? "grid" : "sphere")} className="text-[10px] uppercase tracking-[0.24em] text-white/65">{view === "sphere" ? "Grid" : "Sphere"}</button>
                 <button onClick={toggleShuffle} className={`text-[10px] uppercase tracking-[0.24em] ${isShuffled ? "text-white" : "text-white/65"}`}>Shuffle</button>
                 <button onClick={openSubscribe} className="text-[10px] uppercase tracking-[0.24em] text-white/65">Subscribe</button>
