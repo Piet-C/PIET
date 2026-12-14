@@ -24,6 +24,7 @@ type Item = {
   ws: number // this photo's own extra speed, so photos overtake each other
   phase: number
   visible: boolean
+  loaded: boolean
 }
 
 const MAX_VISIBLE = 40
@@ -62,6 +63,13 @@ function makeClone(src: string) {
   })
   document.body.appendChild(c)
   return c
+}
+
+// A photo only appears once its image has loaded, so the sphere never shows empty frames.
+function showOrHide(it: Item) {
+  const on = it.visible && it.loaded
+  it.el.style.opacity = on ? "1" : "0"
+  it.el.style.pointerEvents = on ? "auto" : "none"
 }
 
 function baseSize() {
@@ -152,11 +160,14 @@ export default function FloatingSphere({
         const s = seedOf(id)
         it = {
           el, ratio: 1.5, w: 0, h: 0, v: [0, 0, 1], t: [0, 0, 1],
-          ws: (rand(s + 21) - 0.42) * 0.32, phase: rand(s + 7) * 6.28, visible: false,
+          ws: (rand(s + 21) - 0.42) * 0.32, phase: rand(s + 7) * 6.28, visible: false, loaded: false,
         }
         el.style.opacity = "0"
         const img = el.querySelector("img")
-        if (img && img.naturalWidth) it.ratio = img.naturalWidth / img.naturalHeight
+        if (img && img.complete && img.naturalWidth) {
+          it.ratio = img.naturalWidth / img.naturalHeight
+          it.loaded = true
+        }
         sizeItem(it)
         items.set(id, it)
       }
@@ -176,10 +187,7 @@ export default function FloatingSphere({
       it.t = [Math.cos(th) * r, y, Math.sin(th) * r]
       it.visible = true
     })
-    items.forEach((it) => {
-      it.el.style.opacity = it.visible ? "1" : "0"
-      it.el.style.pointerEvents = it.visible ? "auto" : "none"
-    })
+    items.forEach(showOrHide)
   }, [visibleKey, photos])
 
   // Motion, dragging and clicking. Runs once for the life of the component.
@@ -417,7 +425,9 @@ export default function FloatingSphere({
     const it = itemsRef.current.get(id)
     if (!it || !img.naturalWidth) return
     it.ratio = img.naturalWidth / img.naturalHeight
+    it.loaded = true
     sizeItem(it)
+    showOrHide(it)
   }
 
   return (
@@ -437,6 +447,7 @@ export default function FloatingSphere({
             src={p.thumb_url || p.image_url}
             alt={p.title}
             draggable={false}
+            decoding="async"
             onLoad={(e) => onImageLoad(p.id, e.currentTarget)}
             className="pointer-events-none block h-full w-full object-cover"
           />
