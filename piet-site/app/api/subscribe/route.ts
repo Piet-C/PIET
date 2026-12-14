@@ -1,6 +1,6 @@
 import sql from "@/lib/db"
 import { NextResponse } from "next/server"
-import { ensureNewsletterTables, newToken, normalizeEmail, sendEmails, unsubscribeUrl, welcomeEmail } from "@/lib/newsletter"
+import { ensureNewsletterTables, newToken, normalizeEmail, notifyOwner, sendEmails, unsubscribeUrl, welcomeEmail } from "@/lib/newsletter"
 
 export const dynamic = "force-dynamic"
 
@@ -27,6 +27,14 @@ export async function POST(request: Request) {
   const unsub = unsubscribeUrl(token)
   const result = await sendEmails([{ to: email, subject: "Welcome to Piet World", html: welcomeEmail(unsub), unsubscribe: unsub }])
   if (result.error) console.error("Welcome email not sent:", result.error)
+
+  // Let the site owner know.
+  const total = await sql`SELECT count(*)::int AS n FROM newsletter_subscribers WHERE status = 'active'`
+  await notifyOwner(`New subscriber: ${email}`, [
+    `${email} just subscribed to the monthly update.`,
+    `You now have ${total[0].n} ${total[0].n === 1 ? "subscriber" : "subscribers"}.`,
+    ...(result.error ? [`Note: their welcome email could not be sent (${result.error}).`] : []),
+  ])
 
   return NextResponse.json({ ok: true })
 }
