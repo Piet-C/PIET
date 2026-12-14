@@ -81,7 +81,7 @@ export default function Home() {
   const [shuffleSeed, setShuffleSeed] = useState(0)
   const [isShuffleAnimating, setIsShuffleAnimating] = useState(false)
   const [showContact, setShowContact] = useState(false)
-  const [view, setView] = useState<"sphere" | "grid">("sphere")
+  const [view, setView] = useState<"sphere" | "grid">("grid")
   const [showFilters, setShowFilters] = useState(false)
   const [thumbJob, setThumbJob] = useState({ running: false, done: 0, failed: 0, total: 0, message: "" })
   const [contactName, setContactName] = useState("")
@@ -591,7 +591,7 @@ export default function Home() {
               <span aria-hidden="true" className={`text-xs transition ${showFilters ? "rotate-180" : ""}`}>&#9662;</span>
             </button>
             <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
-              <button onClick={() => setView((cur) => cur === "sphere" ? "grid" : "sphere")} className="text-[10px] uppercase tracking-[0.24em] text-white/65 transition hover:text-white">{view === "sphere" ? "Grid" : "Sphere"}</button>
+              <button onClick={() => setView((cur) => cur === "sphere" ? "grid" : "sphere")} className="text-[10px] uppercase tracking-[0.24em] text-white/65 transition hover:text-white">{view === "sphere" ? "Grid" : "World"}</button>
               <button onClick={toggleShuffle} className={`text-[10px] uppercase tracking-[0.24em] transition ${isShuffled ? "text-white" : "text-white/65 hover:text-white"}`}>Shuffle</button>
               <button onClick={openSubscribe} className="text-[10px] uppercase tracking-[0.24em] text-white/65 transition hover:text-white">Subscribe</button>
               <button onClick={() => setShowContact(true)} className="text-[10px] uppercase tracking-[0.24em] text-white/65 transition hover:text-white">Contact</button>
