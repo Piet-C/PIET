@@ -1,6 +1,6 @@
 import sql from "@/lib/db"
 import { NextResponse } from "next/server"
-import { digestEmail, ensureNewsletterTables, notifyOwner, sendEmails, unsubscribeUrl, type DigestPhoto } from "@/lib/newsletter"
+import { digestEmail, ensureNewsletterTables, normalizeEmail, notifyOwner, sendEmails, unsubscribeUrl, type DigestPhoto } from "@/lib/newsletter"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
@@ -35,13 +35,18 @@ export async function GET(request: Request) {
 
   if (url.searchParams.get("preview")) {
     if (photos.length === 0) return new Response("No new photos since the last newsletter, so nothing would be sent.")
-    return new Response(digestEmail(photos, monthLabel, "#"), { headers: { "Content-Type": "text/html; charset=utf-8" } })
+    return new Response(digestEmail(photos, monthLabel, unsubscribeUrl("test")), { headers: { "Content-Type": "text/html; charset=utf-8" } })
   }
 
   const testTo = url.searchParams.get("to")
   if (testTo) {
     if (photos.length === 0) return NextResponse.json({ ok: false, reason: "No new photos since the last newsletter" })
-    const result = await sendEmails([{ to: testTo, subject: `[Test] New photos, ${monthLabel}`, html: digestEmail(photos, monthLabel, "#") }])
+    // If the test address is a subscriber, its unsubscribe link works for real, exactly as in the monthly email.
+    // Otherwise it opens a page explaining that this was a test.
+    const email = normalizeEmail(testTo)
+    const sub = email ? await sql`SELECT token FROM newsletter_subscribers WHERE email = ${email} AND status = 'active'` : []
+    const unsub = unsubscribeUrl(sub.length > 0 ? (sub[0].token as string) : "test")
+    const result = await sendEmails([{ to: testTo, subject: `[Test] New photos, ${monthLabel}`, html: digestEmail(photos, monthLabel, unsub), unsubscribe: unsub }])
     return NextResponse.json({ ok: !result.error, test: true, photos: photos.length, ...result })
   }
 
