@@ -1,6 +1,6 @@
 import sql from "@/lib/db"
 import { NextResponse } from "next/server"
-import { digestEmail, ensureNewsletterTables, sendEmails, unsubscribeUrl, type DigestPhoto } from "@/lib/newsletter"
+import { digestEmail, ensureNewsletterTables, notifyOwner, sendEmails, unsubscribeUrl, type DigestPhoto } from "@/lib/newsletter"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
@@ -73,5 +73,18 @@ export async function GET(request: Request) {
     // Nothing went out: release the month so the next call can try again.
     await sql`DELETE FROM newsletter_sends WHERE month = ${monthKey}`
   }
+
+  // Report to the site owner: what went out, and to whom.
+  const list = subscribers.map((s) => s.email as string)
+  await notifyOwner(
+    result.error ? `Monthly update ${monthLabel}: problem sending` : `Monthly update ${monthLabel} sent`,
+    [
+      result.error
+        ? `The monthly update for ${monthLabel} was sent to ${result.sent} of ${list.length} subscribers. Problem: ${result.error}`
+        : `The monthly update for ${monthLabel} was sent to ${result.sent} ${result.sent === 1 ? "subscriber" : "subscribers"}, with ${photos.length} new ${photos.length === 1 ? "photo" : "photos"}.`,
+      ...(result.sent === 0 && result.error ? ["Nothing went out, so it will try again at the next scheduled moment."] : []),
+      ...(result.sent > 0 ? ["Sent to:", ...list.slice(0, result.sent)] : ["It was meant for:", ...list]),
+    ],
+  )
   return NextResponse.json({ ok: !result.error, photos: photos.length, subscribers: subscribers.length, ...result })
 }
