@@ -49,127 +49,6 @@ function mul(A: number[], B: number[]) {
   return C
 }
 
-// ---- The world underneath: an invented planet with dotted continents, a haze and dust ----
-
-function seeded(s: number) {
-  const v = Math.sin(s * 127.1 + 311.7) * 43758.5453
-  return v - Math.floor(v)
-}
-
-// Made-up continents: a few waves running around the planet in different directions, added up.
-const WAVES = Array.from({ length: 9 }, (_, i) => {
-  const u = seeded(i * 3 + 1) * 2 - 1
-  const t = seeded(i * 3 + 2) * 6.283
-  const r = Math.sqrt(1 - u * u)
-  const f = 1.6 + seeded(i * 3 + 3) * 2.8
-  return [Math.cos(t) * r * f, u * f, Math.sin(t) * r * f, seeded(i + 50) * 6.283, 1 / (1 + i * 0.25)]
-})
-
-function landAt(x: number, y: number, z: number) {
-  let s = 0
-  let n = 0
-  for (const w of WAVES) {
-    s += Math.sin(w[0] * x + w[1] * y + w[2] * z + w[3]) * w[4]
-    n += w[4]
-  }
-  return s / n
-}
-
-function makeLandDots(count: number) {
-  const dots: number[][] = []
-  const ga = Math.PI * (3 - Math.sqrt(5))
-  for (let k = 0; k < count; k++) {
-    const y = 1 - ((k + 0.5) / count) * 2
-    const r = Math.sqrt(1 - y * y)
-    const x = Math.cos(k * ga) * r
-    const z = Math.sin(k * ga) * r
-    const l = landAt(x, y, z)
-    if (l > 0.08) dots.push([x, y, z, Math.min(1, (l - 0.08) * 4)])
-  }
-  return dots
-}
-
-function makeDust(count: number) {
-  return Array.from({ length: count }, (_, k) => {
-    const u = seeded(k + 300) * 2 - 1
-    const t = seeded(k + 700) * 6.283
-    const r = Math.sqrt(1 - u * u)
-    return [Math.cos(t) * r, u, Math.sin(t) * r, 0.3 + seeded(k + 900) * 0.7]
-  })
-}
-
-function drawWorld(
-  canvas: HTMLCanvasElement, M: number[], dots: number[][], dust: number[][],
-  R: number, P: number, cx: number, cy: number,
-) {
-  const ctx = canvas.getContext("2d")
-  if (!ctx) return
-  const dpr = Math.min(2, window.devicePixelRatio || 1)
-  const W = window.innerWidth
-  const H = window.innerHeight
-  if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
-    canvas.width = Math.round(W * dpr)
-    canvas.height = Math.round(H * dpr)
-  }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  ctx.clearRect(0, 0, W, H)
-
-  // dust: very far away, so it barely turns
-  const far = Math.max(W, H) * 1.4
-  for (const d of dust) {
-    const x = M[0] * d[0] + M[1] * d[1] + M[2] * d[2]
-    const y = M[3] * d[0] + M[4] * d[1] + M[5] * d[2]
-    const z = M[6] * d[0] + M[7] * d[1] + M[8] * d[2]
-    const sx = cx + x * far * 0.6 + d[0] * W * 0.5
-    const sy = cy + y * far * 0.6 + d[1] * H * 0.5
-    if (sx < 0 || sx > W || sy < 0 || sy > H) continue
-    ctx.fillStyle = `rgba(255,255,255,${(0.05 + (0.1 * d[3] * (z + 1)) / 2).toFixed(3)})`
-    ctx.fillRect(sx, sy, 1.2, 1.2)
-  }
-
-  // atmosphere: a soft haze hugging the edge of the planet
-  const rp = R * 0.86
-  const edge = (rp * P) / Math.sqrt(P * P - rp * rp)
-  const glow = ctx.createRadialGradient(cx, cy, edge * 0.82, cx, cy, edge * 1.22)
-  glow.addColorStop(0, "rgba(120,170,255,0)")
-  glow.addColorStop(0.42, "rgba(130,180,255,0.10)")
-  glow.addColorStop(0.55, "rgba(150,195,255,0.05)")
-  glow.addColorStop(1, "rgba(120,170,255,0)")
-  ctx.fillStyle = glow
-  ctx.beginPath()
-  ctx.arc(cx, cy, edge * 1.22, 0, 6.283)
-  ctx.fill()
-
-  // the faint body of the planet, so the dots sit on something
-  const body = ctx.createRadialGradient(cx - edge * 0.35, cy - edge * 0.4, edge * 0.1, cx, cy, edge)
-  body.addColorStop(0, "rgba(255,255,255,0.035)")
-  body.addColorStop(1, "rgba(255,255,255,0.005)")
-  ctx.fillStyle = body
-  ctx.beginPath()
-  ctx.arc(cx, cy, edge, 0, 6.283)
-  ctx.fill()
-
-  // land dots: bright on the near side, faint on the far side.
-  // Grouped into a few brightness levels, each drawn in one go, which is much faster.
-  const size = W < 700 ? 1.1 : 1.5
-  const LEVELS = 8
-  const paths = Array.from({ length: LEVELS }, () => new Path2D())
-  for (const d of dots) {
-    const x = (M[0] * d[0] + M[1] * d[1] + M[2] * d[2]) * rp
-    const y = (M[3] * d[0] + M[4] * d[1] + M[5] * d[2]) * rp
-    const z = (M[6] * d[0] + M[7] * d[1] + M[8] * d[2]) * rp
-    const sc = P / (P - z)
-    const f = (z / rp + 1) / 2
-    const a = f > 0.5 ? (0.12 + 0.5 * (f - 0.5) * 2) * (0.55 + 0.45 * d[3]) : 0.03 + 0.09 * f * 2
-    const s2 = size * sc * (f > 0.5 ? 1 : 0.8)
-    paths[Math.min(LEVELS - 1, Math.floor((a / 0.62) * LEVELS))].rect(cx + x * sc - s2 / 2, cy + y * sc - s2 / 2, s2, s2)
-  }
-  for (let i = 0; i < LEVELS; i++) {
-    ctx.fillStyle = `rgba(225,235,255,${(((i + 0.5) / LEVELS) * 0.62).toFixed(3)})`
-    ctx.fill(paths[i])
-  }
-}
-
 function box(r: { left: number; top: number; width: number; height: number }) {
   return { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` }
 }
@@ -220,7 +99,6 @@ export default function FloatingSphere({
   activeId: string | null
 }) {
   const fieldRef = useRef<HTMLDivElement>(null)
-  const worldRef = useRef<HTMLCanvasElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
   const itemsRef = useRef(new Map<string, Item>())
   const onOpenRef = useRef(onOpen)
@@ -316,12 +194,7 @@ export default function FloatingSphere({
   useEffect(() => {
     const field = fieldRef.current
     const tip = tipRef.current
-    const world = worldRef.current
-    if (!field || !tip || !world) return
-    const worldCanvas: HTMLCanvasElement = world
-    const small = window.innerWidth < 700
-    const landDots = makeLandDots(small ? 5500 : 9000)
-    const dust = makeDust(140)
+    if (!field || !tip) return
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     const items = itemsRef.current
 
@@ -501,7 +374,6 @@ export default function FloatingSphere({
       const P = R * 3.2
       const cx = window.innerWidth / 2
       const cy = window.innerHeight / 2
-      drawWorld(worldCanvas, M, landDots, dust, R, P, cx, cy)
       items.forEach((it, id) => {
         for (let i = 0; i < 3; i++) it.v[i] += (it.t[i] - it.v[i]) * 0.05
         const nv = Math.hypot(it.v[0], it.v[1], it.v[2]) || 1
@@ -564,7 +436,6 @@ export default function FloatingSphere({
       className="fixed inset-0 z-0 cursor-grab touch-none select-none overflow-hidden bg-black"
       aria-label="Floating photos"
     >
-      <canvas ref={worldRef} aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" />
       {photos.map((p) => (
         <div
           key={p.id}
