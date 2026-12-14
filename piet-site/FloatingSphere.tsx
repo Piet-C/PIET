@@ -115,7 +115,7 @@ function showOrHide(it: Item) {
 }
 
 function baseSize() {
-  return window.innerWidth < 700 ? 100 : Math.min(190, window.innerWidth * 0.135)
+  return window.innerWidth < 700 ? 115 : Math.min(220, window.innerWidth * 0.155)
 }
 
 function sizeItem(it: Item) {
@@ -269,8 +269,8 @@ export default function FloatingSphere({
 
     const radius = () =>
       window.innerWidth < 700
-        ? window.innerWidth * 0.7
-        : Math.min(Math.max(window.innerWidth * 0.38, window.innerHeight * 0.5), 640)
+        ? window.innerWidth * 0.85
+        : Math.min(Math.max(window.innerWidth * 0.46, window.innerHeight * 0.6), 780)
 
     function turn(yaw: number, pitch: number) {
       const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch)
