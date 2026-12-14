@@ -28,7 +28,7 @@ type Item = {
 }
 
 const MAX_VISIBLE = 40
-const CRUISE = 0.0021
+const CRUISE = 0.0012
 
 function rand(seed: number) {
   const s = Math.sin(seed * 999.13) * 43758.5453
@@ -47,6 +47,48 @@ function mul(A: number[], B: number[]) {
     for (let c = 0; c < 3; c++)
       C[r * 3 + c] = A[r * 3] * B[c] + A[r * 3 + 1] * B[3 + c] + A[r * 3 + 2] * B[6 + c]
   return C
+}
+
+// A very plain planet: one thin circle, and one faint line around its middle that turns with the photos.
+function drawOutline(canvas: HTMLCanvasElement, M: number[], R: number, P: number, cx: number, cy: number) {
+  const ctx = canvas.getContext("2d")
+  if (!ctx) return
+  const dpr = Math.min(2, window.devicePixelRatio || 1)
+  const W = window.innerWidth
+  const H = window.innerHeight
+  if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+    canvas.width = Math.round(W * dpr)
+    canvas.height = Math.round(H * dpr)
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  ctx.clearRect(0, 0, W, H)
+  const rp = R * 0.86
+  const edge = (rp * P) / Math.sqrt(P * P - rp * rp)
+  ctx.lineWidth = 1
+  ctx.strokeStyle = "rgba(255,255,255,0.14)"
+  ctx.beginPath()
+  ctx.arc(cx, cy, edge, 0, Math.PI * 2)
+  ctx.stroke()
+  // the middle line: brighter on the near side, almost gone on the far side
+  const steps = 120
+  let prev: number[] | null = null
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * Math.PI * 2
+    const v = [Math.cos(a), 0, Math.sin(a)]
+    const x = (M[0] * v[0] + M[1] * v[1] + M[2] * v[2]) * rp
+    const y = (M[3] * v[0] + M[4] * v[1] + M[5] * v[2]) * rp
+    const z = (M[6] * v[0] + M[7] * v[1] + M[8] * v[2]) * rp
+    const sc = P / (P - z)
+    const pt = [cx + x * sc, cy + y * sc, z]
+    if (prev) {
+      ctx.strokeStyle = `rgba(255,255,255,${(prev[2] + pt[2] > 0 ? 0.1 : 0.035).toFixed(3)})`
+      ctx.beginPath()
+      ctx.moveTo(prev[0], prev[1])
+      ctx.lineTo(pt[0], pt[1])
+      ctx.stroke()
+    }
+    prev = pt
+  }
 }
 
 function box(r: { left: number; top: number; width: number; height: number }) {
@@ -99,6 +141,7 @@ export default function FloatingSphere({
   activeId: string | null
 }) {
   const fieldRef = useRef<HTMLDivElement>(null)
+  const outlineRef = useRef<HTMLCanvasElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
   const itemsRef = useRef(new Map<string, Item>())
   const onOpenRef = useRef(onOpen)
@@ -160,7 +203,7 @@ export default function FloatingSphere({
         const s = seedOf(id)
         it = {
           el, ratio: 1.5, w: 0, h: 0, v: [0, 0, 1], t: [0, 0, 1],
-          ws: (rand(s + 21) - 0.45) * 0.18, phase: rand(s + 7) * 6.28, visible: false, loaded: false,
+          ws: (rand(s + 21) - 0.5) * 0.05, phase: rand(s + 7) * 6.28, visible: false, loaded: false,
         }
         el.style.opacity = "0"
         const img = el.querySelector("img")
@@ -194,13 +237,15 @@ export default function FloatingSphere({
   useEffect(() => {
     const field = fieldRef.current
     const tip = tipRef.current
-    if (!field || !tip) return
+    const outline = outlineRef.current
+    if (!field || !tip || !outline) return
+    const outlineCanvas: HTMLCanvasElement = outline
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     const items = itemsRef.current
 
     let M = [1, 0, 0, 0, 1, 0, 0, 0, 1]
-    let vyaw = reduce ? 0 : 0.0017
-    let vpitch = reduce ? 0 : 0.001
+    let vyaw = reduce ? 0 : 0.001
+    let vpitch = reduce ? 0 : 0.0006
     let dragging = false
     let moved = false
     let px = 0
@@ -374,6 +419,7 @@ export default function FloatingSphere({
       const P = R * 3.2
       const cx = window.innerWidth / 2
       const cy = window.innerHeight / 2
+      drawOutline(outlineCanvas, M, R, P, cx, cy)
       items.forEach((it, id) => {
         for (let i = 0; i < 3; i++) it.v[i] += (it.t[i] - it.v[i]) * 0.05
         const nv = Math.hypot(it.v[0], it.v[1], it.v[2]) || 1
@@ -436,6 +482,7 @@ export default function FloatingSphere({
       className="fixed inset-0 z-0 cursor-grab touch-none select-none overflow-hidden bg-black"
       aria-label="Floating photos"
     >
+      <canvas ref={outlineRef} aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" />
       {photos.map((p) => (
         <div
           key={p.id}
