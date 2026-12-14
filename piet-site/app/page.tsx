@@ -209,6 +209,18 @@ export default function Home() {
     return matchesCountry && matchesSubjects
   })
 
+  // Load the next and previous full-size photos in the background, so stepping through is instant.
+  useEffect(() => {
+    if (!activePhoto) return
+    const i = filteredPhotos.findIndex((p) => p.id === activePhoto.id)
+    if (i === -1 || filteredPhotos.length < 2) return
+    for (const step of [1, -1, 2]) {
+      const p = filteredPhotos[(i + step + filteredPhotos.length) % filteredPhotos.length]
+      if (p && p.id !== activePhoto.id) { const img = new window.Image(); img.src = p.image_url }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePhoto?.id, filteredPhotos.length])
+
   function showStatus(message: string) {
     setStatusMessage(message)
     if (statusTimeoutRef.current) clearTimeout(statusTimeoutRef.current)
@@ -644,6 +656,7 @@ export default function Home() {
             photos={photos}
             visible={filteredPhotos}
             paused={!!activePhoto}
+            activeId={activePhoto?.id ?? null}
             onOpen={(p) => {
               const photo = photos.find((x) => x.id === p.id)
               if (photo) { setActivePhoto(photo); closeEditPanel() }
@@ -700,23 +713,23 @@ export default function Home() {
             onTouchStart={(e) => { if (isTouchDevice) handleOverlayTouchStart(e) }}
             onTouchEnd={(e) => { if (isTouchDevice) handleOverlayTouchEnd(e) }}
           >
-            <button type="button" onClick={(e) => { e.stopPropagation(); closeEditPanel(); setActivePhoto(null) }}
-              className={`absolute right-4 top-4 z-20 rounded-full border border-white/20 bg-black/35 px-3 py-1 text-sm text-white backdrop-blur-md transition hover:bg-black/55 ${showOverlayInfo || isTouchDevice || !!editingPhotoId ? "opacity-100" : "pointer-events-none opacity-0"}`}>
+            <button type="button" aria-label="Close" onClick={(e) => { e.stopPropagation(); closeEditPanel(); setActivePhoto(null) }}
+              className="fixed right-3 top-3 z-[60] flex h-11 min-w-11 items-center justify-center rounded-full border border-white/20 bg-black/50 px-4 text-sm text-white backdrop-blur-md transition hover:bg-black/75">
               Close
             </button>
             {filteredPhotos.length > 1 && !isTouchDevice && !editingPhotoId && (
               <>
-                <button type="button" onClick={(e) => { e.stopPropagation(); showPreviousPhoto() }} className="absolute left-0 top-0 z-20 hidden h-full w-36 items-center justify-start pl-4 text-white/90 group-hover:flex">
-                  <span className="rounded-full border border-white/20 bg-black/40 px-3 py-2 text-sm backdrop-blur-md">&larr;</span>
+                <button type="button" aria-label="Previous photo" onClick={(e) => { e.stopPropagation(); showPreviousPhoto() }} className="fixed left-0 top-1/2 z-[60] flex h-40 w-24 -translate-y-1/2 items-center justify-start pl-5 text-white/70 transition hover:text-white">
+                  <span className="rounded-full border border-white/20 bg-black/50 px-4 py-3 text-base backdrop-blur-md">&larr;</span>
                 </button>
-                <button type="button" onClick={(e) => { e.stopPropagation(); showNextPhoto() }} className="absolute right-0 top-0 z-20 hidden h-full w-36 items-center justify-end pr-4 text-white/90 group-hover:flex">
-                  <span className="rounded-full border border-white/20 bg-black/40 px-3 py-2 text-sm backdrop-blur-md">&rarr;</span>
+                <button type="button" aria-label="Next photo" onClick={(e) => { e.stopPropagation(); showNextPhoto() }} className="fixed right-0 top-1/2 z-[60] flex h-40 w-24 -translate-y-1/2 items-center justify-end pr-5 text-white/70 transition hover:text-white">
+                  <span className="rounded-full border border-white/20 bg-black/50 px-4 py-3 text-base backdrop-blur-md">&rarr;</span>
                 </button>
               </>
             )}
             {/* Full-resolution original here — quality is untouched for the opened photo. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={activePhoto.image_url} alt={activePhoto.title} className="max-h-[90vh] w-auto max-w-full select-none rounded-[28px] object-contain shadow-2xl" draggable={false} />
+            <img data-lightbox-img src={activePhoto.image_url} alt={activePhoto.title} className="max-h-[90vh] w-auto max-w-full select-none rounded-[28px] object-contain shadow-2xl" draggable={false} />
             <div className={`absolute inset-x-0 bottom-0 p-3 transition duration-300 sm:p-6 ${showOverlayInfo || !!editingPhotoId ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"}`}>
               <div className="mx-auto max-w-md rounded-[16px] border border-white/10 bg-black/30 p-2.5 shadow-2xl backdrop-blur-xl"
                 onClick={(e) => e.stopPropagation()}
