@@ -35,7 +35,7 @@ const COUNTRY_NAMES = [
   "uganda", "ukraine", "united arab emirates", "uae", "united kingdom", "uk",
   "england", "scotland", "wales", "united states", "usa", "us", "america", "uruguay",
   "uzbekistan", "vanuatu", "vatican city", "venezuela", "vietnam", "yemen", "zambia",
-  "zimbabwe",
+  "zimbabwe", "western sahara",
 ]
 
 export const COUNTRY_SET = new Set(COUNTRY_NAMES)
