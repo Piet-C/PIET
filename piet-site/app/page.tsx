@@ -518,60 +518,60 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-black text-white">
-      <div className={`fixed inset-x-0 top-0 z-30 border-b border-white/10 backdrop-blur-2xl transition-all duration-500 ${headerVisible ? "translate-y-0 opacity-100" : "-translate-y-full opacity-0"} ${headerFaded ? "bg-black/35" : "bg-black/50"}`}>
+      <div className={`fixed inset-x-0 top-0 z-30 border-b border-white/10 backdrop-blur-2xl transition-all duration-500 ${headerVisible ? "translate-y-0 opacity-100" : "-translate-y-full opacity-0"} ${headerFaded ? "bg-black/65" : "bg-black/75"}`}>
         <div className="px-3 py-2 sm:px-4 lg:px-6">
           <div className="hidden items-center gap-6 md:flex">
-            <h1 className="shrink-0 text-lg font-medium tracking-[0.24em] text-white">PIET</h1>
+            <h1 className="shrink-0 text-lg font-medium tracking-[0.24em] text-white">PIET WORLD</h1>
             <div className="flex min-w-0 items-center gap-3 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <span className="shrink-0 text-[10px] uppercase tracking-[0.28em] text-white/30">Country</span>
-              <button onClick={() => setSelectedCountry("")} className={`shrink-0 text-sm transition ${selectedCountry === "" ? "text-white" : "text-white/45 hover:text-white/80"}`}>All</button>
+              <span className="shrink-0 text-[10px] uppercase tracking-[0.28em] text-white/55">Country</span>
+              <button onClick={() => setSelectedCountry("")} className={`shrink-0 text-sm transition ${selectedCountry === "" ? "text-white font-semibold" : "text-white/70 hover:text-white"}`}>All</button>
               {countryOptions.map((label) => (
-                <button key={label} onClick={() => setSelectedCountry((cur) => cur === label ? "" : label)} className={`shrink-0 text-sm capitalize transition ${selectedCountry === label ? "text-white" : "text-white/45 hover:text-white/80"}`}>{label}</button>
+                <button key={label} onClick={() => setSelectedCountry((cur) => cur === label ? "" : label)} className={`shrink-0 text-sm capitalize transition ${selectedCountry === label ? "text-white font-semibold" : "text-white/70 hover:text-white"}`}>{label}</button>
               ))}
             </div>
             <div className="h-4 w-px shrink-0 bg-white/10" />
             <div className="flex min-w-0 items-center gap-3 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <span className="shrink-0 text-[10px] uppercase tracking-[0.28em] text-white/30">Subject</span>
-              <button onClick={() => setSelectedSubjects([])} className={`shrink-0 text-sm transition ${selectedSubjects.length === 0 ? "text-white" : "text-white/45 hover:text-white/80"}`}>All</button>
+              <span className="shrink-0 text-[10px] uppercase tracking-[0.28em] text-white/55">Subject</span>
+              <button onClick={() => setSelectedSubjects([])} className={`shrink-0 text-sm transition ${selectedSubjects.length === 0 ? "text-white font-semibold" : "text-white/70 hover:text-white"}`}>All</button>
               {subjectOptions.map((label) => (
-                <button key={label} onClick={() => toggleSubject(label)} className={`shrink-0 text-sm capitalize transition ${selectedSubjects.includes(label) ? "text-white" : "text-white/45 hover:text-white/80"}`}>{label}</button>
+                <button key={label} onClick={() => toggleSubject(label)} className={`shrink-0 text-sm capitalize transition ${selectedSubjects.includes(label) ? "text-white font-semibold" : "text-white/70 hover:text-white"}`}>{label}</button>
               ))}
             </div>
-            <button onClick={() => setView((cur) => cur === "sphere" ? "grid" : "sphere")} className="shrink-0 text-[10px] uppercase tracking-[0.24em] text-white/40 transition hover:text-white/80">{view === "sphere" ? "Grid" : "Sphere"}</button>
-            <button onClick={toggleShuffle} className={`shrink-0 text-[10px] uppercase tracking-[0.24em] transition ${isShuffled ? "text-white" : "text-white/40 hover:text-white/80"}`}>Shuffle</button>
-            <button onClick={openSubscribe} className="shrink-0 text-[10px] uppercase tracking-[0.24em] text-white/40 transition hover:text-white/80">Subscribe</button>
-            <button onClick={() => setShowContact(true)} className="shrink-0 text-[10px] uppercase tracking-[0.24em] text-white/40 transition hover:text-white/80">Contact</button>
+            <button onClick={() => setView((cur) => cur === "sphere" ? "grid" : "sphere")} className="shrink-0 text-[10px] uppercase tracking-[0.24em] text-white/65 transition hover:text-white">{view === "sphere" ? "Grid" : "Sphere"}</button>
+            <button onClick={toggleShuffle} className={`shrink-0 text-[10px] uppercase tracking-[0.24em] transition ${isShuffled ? "text-white" : "text-white/65 hover:text-white"}`}>Shuffle</button>
+            <button onClick={openSubscribe} className="shrink-0 text-[10px] uppercase tracking-[0.24em] text-white/65 transition hover:text-white">Subscribe</button>
+            <button onClick={() => setShowContact(true)} className="shrink-0 text-[10px] uppercase tracking-[0.24em] text-white/65 transition hover:text-white">Contact</button>
             {(selectedCountry || selectedSubjects.length > 0) && (
-              <button onClick={clearFilters} className="ml-auto shrink-0 text-[10px] uppercase tracking-[0.24em] text-white/40 transition hover:text-white/80">Clear</button>
+              <button onClick={clearFilters} className="ml-auto shrink-0 text-[10px] uppercase tracking-[0.24em] text-white/65 transition hover:text-white">Clear</button>
             )}
           </div>
 
           <div className="md:hidden">
             <div className="flex items-center justify-between gap-3">
-              <h1 className="text-lg font-medium tracking-[0.24em] text-white">PIET</h1>
+              <h1 className="text-lg font-medium tracking-[0.24em] text-white">PIET WORLD</h1>
               <div className="flex items-center gap-3">
-                <button onClick={() => setView((cur) => cur === "sphere" ? "grid" : "sphere")} className="text-[10px] uppercase tracking-[0.24em] text-white/40">{view === "sphere" ? "Grid" : "Sphere"}</button>
-                <button onClick={toggleShuffle} className={`text-[10px] uppercase tracking-[0.24em] ${isShuffled ? "text-white" : "text-white/40"}`}>Shuffle</button>
-                <button onClick={openSubscribe} className="text-[10px] uppercase tracking-[0.24em] text-white/40">Subscribe</button>
-                <button onClick={() => setShowContact(true)} className="text-[10px] uppercase tracking-[0.24em] text-white/40">Contact</button>
+                <button onClick={() => setView((cur) => cur === "sphere" ? "grid" : "sphere")} className="text-[10px] uppercase tracking-[0.24em] text-white/65">{view === "sphere" ? "Grid" : "Sphere"}</button>
+                <button onClick={toggleShuffle} className={`text-[10px] uppercase tracking-[0.24em] ${isShuffled ? "text-white" : "text-white/65"}`}>Shuffle</button>
+                <button onClick={openSubscribe} className="text-[10px] uppercase tracking-[0.24em] text-white/65">Subscribe</button>
+                <button onClick={() => setShowContact(true)} className="text-[10px] uppercase tracking-[0.24em] text-white/65">Contact</button>
                 {(selectedCountry || selectedSubjects.length > 0) && (
-                  <button onClick={clearFilters} className="text-[10px] uppercase tracking-[0.24em] text-white/40">Clear</button>
+                  <button onClick={clearFilters} className="text-[10px] uppercase tracking-[0.24em] text-white/65">Clear</button>
                 )}
               </div>
             </div>
             <div className="mt-2 flex flex-col gap-2">
               <div className="flex items-baseline gap-3 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                <span className="shrink-0 text-[10px] uppercase tracking-[0.28em] text-white/30">Country</span>
-                <button onClick={() => setSelectedCountry("")} className={`shrink-0 text-sm transition ${selectedCountry === "" ? "text-white" : "text-white/45 hover:text-white/80"}`}>All</button>
+                <span className="shrink-0 text-[10px] uppercase tracking-[0.28em] text-white/55">Country</span>
+                <button onClick={() => setSelectedCountry("")} className={`shrink-0 text-sm transition ${selectedCountry === "" ? "text-white font-semibold" : "text-white/70 hover:text-white"}`}>All</button>
                 {countryOptions.map((label) => (
-                  <button key={label} onClick={() => setSelectedCountry((cur) => cur === label ? "" : label)} className={`shrink-0 text-sm capitalize transition ${selectedCountry === label ? "text-white" : "text-white/45 hover:text-white/80"}`}>{label}</button>
+                  <button key={label} onClick={() => setSelectedCountry((cur) => cur === label ? "" : label)} className={`shrink-0 text-sm capitalize transition ${selectedCountry === label ? "text-white font-semibold" : "text-white/70 hover:text-white"}`}>{label}</button>
                 ))}
               </div>
               <div className="flex items-baseline gap-3 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                <span className="shrink-0 text-[10px] uppercase tracking-[0.28em] text-white/30">Subject</span>
-                <button onClick={() => setSelectedSubjects([])} className={`shrink-0 text-sm transition ${selectedSubjects.length === 0 ? "text-white" : "text-white/45 hover:text-white/80"}`}>All</button>
+                <span className="shrink-0 text-[10px] uppercase tracking-[0.28em] text-white/55">Subject</span>
+                <button onClick={() => setSelectedSubjects([])} className={`shrink-0 text-sm transition ${selectedSubjects.length === 0 ? "text-white font-semibold" : "text-white/70 hover:text-white"}`}>All</button>
                 {subjectOptions.map((label) => (
-                  <button key={label} onClick={() => toggleSubject(label)} className={`shrink-0 text-sm capitalize transition ${selectedSubjects.includes(label) ? "text-white" : "text-white/45 hover:text-white/80"}`}>{label}</button>
+                  <button key={label} onClick={() => toggleSubject(label)} className={`shrink-0 text-sm capitalize transition ${selectedSubjects.includes(label) ? "text-white font-semibold" : "text-white/70 hover:text-white"}`}>{label}</button>
                 ))}
               </div>
             </div>
@@ -867,6 +867,5 @@ export default function Home() {
         </div>
       )}
     </main>
-    
   )
 }
