@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import Image from "next/image"
 import { isCountryLabel } from "@/lib/countries"
+import FloatingSphere from "@/FloatingSphere"
 
 type PhotoRow = {
   id: string
@@ -10,6 +11,7 @@ type PhotoRow = {
   image_url: string
   labels: string | null
   created_at: string
+  thumb_url?: string | null
 }
 
 type PhotoWithMeta = PhotoRow & {
@@ -78,6 +80,7 @@ export default function Home() {
   const [shuffleSeed, setShuffleSeed] = useState(0)
   const [isShuffleAnimating, setIsShuffleAnimating] = useState(false)
   const [showContact, setShowContact] = useState(false)
+  const [view, setView] = useState<"sphere" | "grid">("sphere")
   const [contactName, setContactName] = useState("")
   const [contactEmail, setContactEmail] = useState("")
   const [contactMessage, setContactMessage] = useState("")
@@ -522,6 +525,7 @@ export default function Home() {
                 <button key={label} onClick={() => toggleSubject(label)} className={`shrink-0 text-sm capitalize transition ${selectedSubjects.includes(label) ? "text-white" : "text-white/45 hover:text-white/80"}`}>{label}</button>
               ))}
             </div>
+            <button onClick={() => setView((cur) => cur === "sphere" ? "grid" : "sphere")} className="shrink-0 text-[10px] uppercase tracking-[0.24em] text-white/40 transition hover:text-white/80">{view === "sphere" ? "Grid" : "Sphere"}</button>
             <button onClick={toggleShuffle} className={`shrink-0 text-[10px] uppercase tracking-[0.24em] transition ${isShuffled ? "text-white" : "text-white/40 hover:text-white/80"}`}>Shuffle</button>
             <button onClick={openSubscribe} className="shrink-0 text-[10px] uppercase tracking-[0.24em] text-white/40 transition hover:text-white/80">Subscribe</button>
             <button onClick={() => setShowContact(true)} className="shrink-0 text-[10px] uppercase tracking-[0.24em] text-white/40 transition hover:text-white/80">Contact</button>
@@ -534,6 +538,7 @@ export default function Home() {
             <div className="flex items-center justify-between gap-3">
               <h1 className="text-lg font-medium tracking-[0.24em] text-white">PIET</h1>
               <div className="flex items-center gap-3">
+                <button onClick={() => setView((cur) => cur === "sphere" ? "grid" : "sphere")} className="text-[10px] uppercase tracking-[0.24em] text-white/40">{view === "sphere" ? "Grid" : "Sphere"}</button>
                 <button onClick={toggleShuffle} className={`text-[10px] uppercase tracking-[0.24em] ${isShuffled ? "text-white" : "text-white/40"}`}>Shuffle</button>
                 <button onClick={openSubscribe} className="text-[10px] uppercase tracking-[0.24em] text-white/40">Subscribe</button>
                 <button onClick={() => setShowContact(true)} className="text-[10px] uppercase tracking-[0.24em] text-white/40">Contact</button>
@@ -634,6 +639,17 @@ export default function Home() {
           </div>
         )}
 
+        {view === "sphere" && !isAdminMode ? (
+          <FloatingSphere
+            photos={photos}
+            visible={filteredPhotos}
+            paused={!!activePhoto}
+            onOpen={(p) => {
+              const photo = photos.find((x) => x.id === p.id)
+              if (photo) { setActivePhoto(photo); closeEditPanel() }
+            }}
+          />
+        ) : (
         <div className="grid auto-rows-[8px] grid-cols-2 gap-[8px] sm:gap-[10px] sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 [grid-auto-flow:dense]">
           {filteredPhotos.map((photo, index) => {
             const ratio = photo.width / photo.height
@@ -667,6 +683,7 @@ export default function Home() {
             )
           })}
         </div>
+        )}
       </div>
 
       {activePhoto && (
