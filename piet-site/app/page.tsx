@@ -544,6 +544,11 @@ export default function Home() {
 
   async function submitContact() {
     if (!contactMessage.trim()) { alert("Please write a message"); return }
+    const email = contactEmail.trim()
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      alert("Please check your email address. It looks incomplete, for example name@example.com")
+      return
+    }
     setIsSending(true)
     try {
       const response = await fetch("https://formspree.io/f/mgonzopr", {
@@ -551,7 +556,16 @@ export default function Home() {
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ name: contactName.trim(), email: contactEmail.trim(), message: contactMessage.trim() }),
       })
-      if (!response.ok) { alert("Message could not be sent"); return }
+      if (!response.ok) {
+        // Show Formspree's own reason (for example a refused email address) when it gives one.
+        let reason = ""
+        try {
+          const data = await response.json()
+          reason = (data?.errors ?? []).map((e: { message?: string }) => e.message).filter(Boolean).join(" ")
+        } catch { reason = "" }
+        alert(reason ? `Message could not be sent: ${reason}` : "Message could not be sent. Please try again later.")
+        return
+      }
       setContactName(""); setContactEmail(""); setContactMessage("")
       setShowContact(false)
       showStatus("Message sent")
