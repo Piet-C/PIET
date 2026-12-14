@@ -5,8 +5,9 @@ import { digestEmail, ensureNewsletterTables, sendEmails, unsubscribeUrl, type D
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
 
-// The monthly email. Vercel calls this on the 1st of every month (see vercel.json).
-// It sends the photos added since the last newsletter, and does nothing if there are none.
+// The monthly email. Vercel calls this every evening from the 28th to the 31st (see vercel.json),
+// and it only sends on the last day of the month. It sends the photos added since the last
+// newsletter, and does nothing if there are none.
 //
 // You can also open it yourself in the browser, using your CRON_SECRET as the key:
 //   /api/send-digest?key=SECRET&preview=1          shows the email without sending anything
@@ -40,11 +41,15 @@ export async function GET(request: Request) {
   const testTo = url.searchParams.get("to")
   if (testTo) {
     if (photos.length === 0) return NextResponse.json({ ok: false, reason: "No new photos since the last newsletter" })
-    const result = await sendEmails([{ to: testTo, subject: `[Test] New photographs, ${monthLabel}`, html: digestEmail(photos, monthLabel, "#") }])
+    const result = await sendEmails([{ to: testTo, subject: `[Test] New photos, ${monthLabel}`, html: digestEmail(photos, monthLabel, "#") }])
     return NextResponse.json({ ok: !result.error, test: true, photos: photos.length, ...result })
   }
 
-  // The real monthly send. Each month is sent at most once, even if Vercel calls twice.
+  // The real monthly send happens only on the last day of the month.
+  const tomorrow = new Date(now.getTime() + 24 * 3600 * 1000)
+  if (tomorrow.getUTCMonth() === now.getUTCMonth()) return NextResponse.json({ ok: true, skipped: "not the last day of the month" })
+
+  // Each month is sent at most once, even if Vercel calls twice.
   const already = await sql`SELECT 1 FROM newsletter_sends WHERE month = ${monthKey}`
   if (already.length > 0) return NextResponse.json({ ok: true, skipped: "already sent this month" })
   if (photos.length === 0) return NextResponse.json({ ok: true, skipped: "no new photos" })
@@ -61,7 +66,7 @@ export async function GET(request: Request) {
 
   const emails = subscribers.map((s) => {
     const unsub = unsubscribeUrl(s.token as string)
-    return { to: s.email as string, subject: `New photographs, ${monthLabel}`, html: digestEmail(photos, monthLabel, unsub), unsubscribe: unsub }
+    return { to: s.email as string, subject: `New photos, ${monthLabel}`, html: digestEmail(photos, monthLabel, unsub), unsubscribe: unsub }
   })
   const result = await sendEmails(emails)
   if (result.error && result.sent === 0) {
