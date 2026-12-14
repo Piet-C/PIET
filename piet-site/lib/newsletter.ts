@@ -6,6 +6,8 @@
 //   NEWSLETTER_FROM  the sender, e.g.  Piet World <news@piet.world>  (domain must be verified in Resend)
 //   CRON_SECRET      a long random string; protects the monthly send
 //   NEWSLETTER_REPLY_TO  optional: your own email address. When a subscriber presses Reply, it goes there.
+//   NEWSLETTER_NOTIFY_TO optional: where to send you notices (new subscriber, monthly report).
+//                        If not set, notices go to NEWSLETTER_REPLY_TO.
 //   SITE_URL         optional, defaults to https://piet.world
 
 import sql from "@/lib/db"
@@ -13,6 +15,7 @@ import sql from "@/lib/db"
 export const SITE_URL = (process.env.SITE_URL || "https://piet.world").replace(/\/$/, "")
 const FROM = process.env.NEWSLETTER_FROM || "Piet World <onboarding@resend.dev>"
 const REPLY_TO = process.env.NEWSLETTER_REPLY_TO?.trim() || ""
+const NOTIFY_TO = process.env.NEWSLETTER_NOTIFY_TO?.trim() || REPLY_TO
 
 // Creates the two newsletter tables the first time they are needed. Safe to run every time.
 export async function ensureNewsletterTables() {
@@ -76,6 +79,19 @@ export async function sendEmails(emails: OutgoingEmail[]): Promise<{ sent: numbe
     sent += chunk.length
   }
   return { sent }
+}
+
+// Sends a short notice to you (the site owner). Does nothing if no address is set; never throws.
+export async function notifyOwner(subject: string, lines: string[]) {
+  if (!NOTIFY_TO) return
+  const html = `<div style="font-family:Helvetica,Arial,sans-serif;font-size:14px;line-height:21px;color:#222;">${lines
+    .map((l) => `<p style="margin:0 0 10px 0;">${esc(l)}</p>`)
+    .join("")}</div>`
+  try {
+    await sendEmails([{ to: NOTIFY_TO, subject: `[piet.world] ${subject}`, html }])
+  } catch (e) {
+    console.error("Owner notice not sent:", e)
+  }
 }
 
 // ---- Email designs (plain tables and inline styles, so they look right in every mail app) ----
