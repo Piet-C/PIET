@@ -203,8 +203,14 @@ export default function Home() {
     return { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` }
   }
 
+  function showTileImage(tile: HTMLElement | null) {
+    const img = tile?.querySelector("img")
+    if (img) img.style.opacity = ""
+  }
+
   function hidePeekNow() {
     if (peekTimerRef.current) window.clearTimeout(peekTimerRef.current)
+    showTileImage(peekTileRef.current)
     peekTileRef.current = null
     const peek = peekRef.current
     if (!peek) return
@@ -219,14 +225,17 @@ export default function Home() {
     const peek = peekRef.current
     if (!img || !peek || !img.naturalWidth) return
     if (peekTimerRef.current) window.clearTimeout(peekTimerRef.current)
+    if (peekTileRef.current && peekTileRef.current !== tile) showTileImage(peekTileRef.current)
     peekTileRef.current = tile
     peekTimerRef.current = window.setTimeout(() => {
       if (peekTileRef.current !== tile) return
       const r = tile.getBoundingClientRect()
       const ratio = img.naturalWidth / img.naturalHeight
-      // About 1.6 times the tile's area, in the photo's own shape, never larger than the screen.
-      let w = Math.sqrt(r.width * r.height * 1.6 * ratio)
-      let h = w / ratio
+      // In the photo's own shape, at least big enough to cover the whole tile (plus a little),
+      // and at least 1.6 times the tile's area, but never larger than the screen.
+      const cover = Math.max(r.width / ratio, r.height) * 1.08
+      let h = Math.max(cover, Math.sqrt((r.width * r.height * 1.6) / ratio))
+      let w = h * ratio
       const k = Math.min(1, (window.innerWidth * 0.9) / w, (window.innerHeight * 0.85) / h)
       w *= k
       h *= k
@@ -236,6 +245,7 @@ export default function Home() {
       peek.alt = img.alt
       peek.getAnimations().forEach((a) => a.cancel())
       peek.style.display = "block"
+      img.style.opacity = "0" // hide the cropped thumbnail underneath, so nothing sticks out
       peek.animate(
         [{ ...peekBox(r), borderRadius: "14px" }, { ...peekBox({ left, top, width: w, height: h }), borderRadius: "10px" }],
         { duration: 900, easing: "cubic-bezier(.22,1,.36,1)", fill: "forwards" },
@@ -248,15 +258,18 @@ export default function Home() {
     const tile = peekTileRef.current
     peekTileRef.current = null
     const peek = peekRef.current
-    if (!peek || !tile || peek.style.display !== "block") { if (peek) peek.style.display = "none"; return }
+    if (!peek || !tile || peek.style.display !== "block") { if (peek) peek.style.display = "none"; showTileImage(tile); return }
     const now = peek.getBoundingClientRect()
     peek.getAnimations().forEach((a) => a.cancel())
     peek
       .animate([{ ...peekBox(now) }, { ...peekBox(tile.getBoundingClientRect()), borderRadius: "14px" }], {
         duration: 420, easing: "cubic-bezier(.22,1,.36,1)", fill: "forwards",
       })
-      .finished.then(() => { if (!peekTileRef.current) peek.style.display = "none" })
-      .catch(() => {})
+      .finished.then(() => {
+        showTileImage(tile)
+        if (!peekTileRef.current) peek.style.display = "none"
+      })
+      .catch(() => showTileImage(tile))
   }
 
   // Scrolling moves the tiles, so an enlarged photo would end up in the wrong place: put it away.
@@ -264,6 +277,7 @@ export default function Home() {
     const onScroll = () => { if (peekTileRef.current || peekRef.current?.style.display === "block") hidePeekNow() }
     window.addEventListener("scroll", onScroll, { passive: true })
     return () => window.removeEventListener("scroll", onScroll)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // How many photos carry each label, shown next to every filter choice.
