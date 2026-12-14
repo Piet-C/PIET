@@ -4,7 +4,8 @@ import { useEffect, useRef } from "react"
 
 // A slowly turning sphere of photos. Drag or flick to spin it, click a photo to open it.
 // `photos` is every photo, `visible` is the current filter selection: only those float,
-// the rest fade out. Opening a photo is handled by the page (onOpen).
+// the rest fade out. Opening a photo is handled by the page (onOpen): the clicked photo
+// glides from the sphere to full size, and on close it glides back to its place.
 
 export type SpherePhoto = {
   id: string
@@ -47,6 +48,22 @@ function mul(A: number[], B: number[]) {
   return C
 }
 
+function box(r: { left: number; top: number; width: number; height: number }) {
+  return { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` }
+}
+
+function makeClone(src: string) {
+  const c = document.createElement("img")
+  c.src = src
+  c.alt = ""
+  Object.assign(c.style, {
+    position: "fixed", zIndex: "70", objectFit: "cover", pointerEvents: "none",
+    boxShadow: "0 30px 90px rgba(0,0,0,0.8)",
+  })
+  document.body.appendChild(c)
+  return c
+}
+
 function baseSize() {
   return window.innerWidth < 700 ? 88 : Math.min(165, window.innerWidth * 0.12)
 }
@@ -65,11 +82,13 @@ export default function FloatingSphere({
   visible,
   onOpen,
   paused,
+  activeId,
 }: {
   photos: SpherePhoto[]
   visible: SpherePhoto[]
   onOpen: (photo: SpherePhoto) => void
   paused: boolean
+  activeId: string | null
 }) {
   const fieldRef = useRef<HTMLDivElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
@@ -77,12 +96,45 @@ export default function FloatingSphere({
   const onOpenRef = useRef(onOpen)
   const pausedRef = useRef(paused)
   const photosRef = useRef(photos)
+  const activeIdRef = useRef(activeId)
+  const prevActiveRef = useRef<string | null>(null)
+  const lastShownRef = useRef<{ id: string; rect: DOMRect } | null>(null)
+  const closedAtRef = useRef(0)
 
   useEffect(() => {
     onOpenRef.current = onOpen
     pausedRef.current = paused
     photosRef.current = photos
+    activeIdRef.current = activeId
   })
+
+  // When the viewer closes, glide the last shown photo back to its place in the sphere.
+  useEffect(() => {
+    const prev = prevActiveRef.current
+    prevActiveRef.current = activeId
+    if (!prev || activeId) return
+    closedAtRef.current = performance.now()
+    const last = lastShownRef.current
+    lastShownRef.current = null
+    if (!last || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const it = itemsRef.current.get(last.id)
+    if (!it || !it.visible) return
+    const to = it.el.getBoundingClientRect()
+    const onScreen = to.right > 0 && to.left < window.innerWidth && to.bottom > 0 && to.top < window.innerHeight
+    if (!onScreen) return
+    const src = it.el.querySelector("img")?.src
+    if (!src) return
+    const clone = makeClone(src)
+    it.el.style.visibility = "hidden"
+    clone
+      .animate([{ ...box(last.rect), borderRadius: "28px" }, { ...box(to), borderRadius: "6px" }], {
+        duration: 650, easing: "cubic-bezier(.16,1,.3,1)", fill: "forwards",
+      })
+      .finished.then(() => {
+        it.el.style.visibility = ""
+        clone.remove()
+      })
+  }, [activeId])
 
   const visibleKey = visible.slice(0, MAX_VISIBLE).map((p) => p.id).join(",")
 
@@ -217,15 +269,62 @@ export default function FloatingSphere({
       dragging = false
       field?.classList.remove("cursor-grabbing")
       if (!moved && e.type === "pointerup") {
+        // a tap that just closed the viewer must not reopen the photo underneath it
+        if (performance.now() - closedAtRef.current < 450) { moved = false; return }
         const el = photoAt(e.clientX, e.clientY)
         const p = photosRef.current.find((q) => q.id === el?.dataset.id)
-        if (p) {
+        if (p && el) {
           hoverId = null
           if (tip) tip.style.opacity = "0"
-          onOpenRef.current(p)
+          flyOpen(p, el)
         }
       }
       moved = false
+    }
+
+    // The clicked photo lifts out of the sphere and glides to where the viewer shows it.
+    // It stays on top as a stand-in until the full-size photo has loaded, then fades away.
+    function flyOpen(p: SpherePhoto, el: HTMLDivElement) {
+      const from = el.getBoundingClientRect()
+      onOpenRef.current(p)
+      if (reduce) return
+      const img = el.querySelector("img")
+      if (!img) return
+      const ratio = img.naturalWidth ? img.naturalWidth / img.naturalHeight : from.width / from.height
+      const maxW = Math.min(window.innerWidth * 0.92, window.innerWidth - 32)
+      const maxH = window.innerHeight * 0.9
+      let w = maxW
+      let h = w / ratio
+      if (h > maxH) { h = maxH; w = h * ratio }
+      const to = { left: (window.innerWidth - w) / 2, top: (window.innerHeight - h) / 2, width: w, height: h }
+      const clone = makeClone(img.src)
+      el.style.visibility = "hidden"
+      let real: HTMLImageElement | null = null
+      const hideReal = () => {
+        real = document.querySelector<HTMLImageElement>("[data-lightbox-img]")
+        if (real) real.style.opacity = "0"
+      }
+      requestAnimationFrame(() => requestAnimationFrame(hideReal))
+      clone
+        .animate([{ ...box(from), borderRadius: "6px" }, { ...box(to), borderRadius: "28px" }], {
+          duration: 750, easing: "cubic-bezier(.16,1,.3,1)", fill: "forwards",
+        })
+        .finished.then(async () => {
+          el.style.visibility = ""
+          const target = real ?? document.querySelector<HTMLImageElement>("[data-lightbox-img]")
+          if (target) {
+            if (!target.complete) {
+              await new Promise<void>((resolve) => {
+                target.addEventListener("load", () => resolve(), { once: true })
+                target.addEventListener("error", () => resolve(), { once: true })
+                setTimeout(resolve, 8000)
+              })
+            }
+            target.style.opacity = ""
+          }
+          await clone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: "forwards" }).finished
+          clone.remove()
+        })
     }
 
     function onLeave() {
@@ -255,6 +354,13 @@ export default function FloatingSphere({
         }
         const slow = pausedRef.current ? 0.1 : hoverId ? 0.15 : 1
         turn(vyaw * slow, vpitch * slow)
+      }
+      if (activeIdRef.current) {
+        const real = document.querySelector<HTMLImageElement>("[data-lightbox-img]")
+        if (real && real.style.opacity !== "0") {
+          const r = real.getBoundingClientRect()
+          if (r.width > 0) lastShownRef.current = { id: activeIdRef.current, rect: r }
+        }
       }
       const R = radius()
       const P = R * 3.2
