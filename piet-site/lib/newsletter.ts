@@ -5,12 +5,14 @@
 //   RESEND_API_KEY   your Resend API key (starts with re_)
 //   NEWSLETTER_FROM  the sender, e.g.  Piet World <news@piet.world>  (domain must be verified in Resend)
 //   CRON_SECRET      a long random string; protects the monthly send
+//   NEWSLETTER_REPLY_TO  optional: your own email address. When a subscriber presses Reply, it goes there.
 //   SITE_URL         optional, defaults to https://piet.world
 
 import sql from "@/lib/db"
 
 export const SITE_URL = (process.env.SITE_URL || "https://piet.world").replace(/\/$/, "")
 const FROM = process.env.NEWSLETTER_FROM || "Piet World <onboarding@resend.dev>"
+const REPLY_TO = process.env.NEWSLETTER_REPLY_TO?.trim() || ""
 
 // Creates the two newsletter tables the first time they are needed. Safe to run every time.
 export async function ensureNewsletterTables() {
@@ -60,6 +62,7 @@ export async function sendEmails(emails: OutgoingEmail[]): Promise<{ sent: numbe
       to: e.to,
       subject: e.subject,
       html: e.html,
+      ...(REPLY_TO ? { reply_to: REPLY_TO } : {}),
       ...(e.unsubscribe
         ? { headers: { "List-Unsubscribe": `<${e.unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }
         : {}),
@@ -88,6 +91,7 @@ function frame(inner: string, unsubscribe: string) {
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;font-family:Helvetica,Arial,sans-serif;color:#e8e8e8;">
 <tr><td style="padding:0 8px 24px 8px;font-size:15px;letter-spacing:6px;color:#ffffff;">PIET WORLD</td></tr>
 ${inner}
+${REPLY_TO ? `<tr><td style="padding:32px 8px 0 8px;font-size:14px;line-height:20px;color:#bdbdbd;">Want to get in touch? Just reply to this email.</td></tr>` : ""}
 <tr><td style="padding:32px 8px 0 8px;font-size:12px;line-height:18px;color:#8a8a8a;">
 You get this email because you subscribed at <a href="${SITE_URL}" style="color:#8a8a8a;">piet.world</a>.
 <a href="${unsubscribe}" style="color:#8a8a8a;">Unsubscribe</a>
@@ -98,7 +102,7 @@ You get this email because you subscribed at <a href="${SITE_URL}" style="color:
 export function welcomeEmail(unsubscribe: string) {
   return frame(
     `<tr><td style="padding:0 8px;font-size:16px;line-height:24px;">
-Thanks for subscribing. Once a month, when there are new photographs on the site, you'll get a short email with them.
+Thanks for subscribing. Once a month, when there are new photos on the site, you'll get a short email with them.
 </td></tr>
 <tr><td style="padding:24px 8px 0 8px;"><a href="${SITE_URL}" style="display:inline-block;background:#ffffff;color:#000000;text-decoration:none;padding:10px 20px;border-radius:999px;font-size:14px;">Visit piet.world</a></td></tr>`,
     unsubscribe,
@@ -122,7 +126,7 @@ export function digestEmail(photos: DigestPhoto[], monthLabel: string, unsubscri
   }
   const more = photos.length > shown.length ? `. Here are ${shown.length} of them, the rest are on the site` : ""
   return frame(
-    `<tr><td style="padding:0 8px 16px 8px;font-size:22px;line-height:28px;color:#ffffff;">New photographs, ${esc(monthLabel)}</td></tr>
+    `<tr><td style="padding:0 8px 16px 8px;font-size:22px;line-height:28px;color:#ffffff;">New photos, ${esc(monthLabel)}</td></tr>
 <tr><td style="padding:0 8px 8px 8px;font-size:15px;line-height:22px;color:#bdbdbd;">${photos.length} new ${photos.length === 1 ? "photo" : "photos"} this month${more}.</td></tr>
 <tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows.join("")}</table></td></tr>
 <tr><td style="padding:16px 8px 0 8px;"><a href="${SITE_URL}" style="display:inline-block;background:#ffffff;color:#000000;text-decoration:none;padding:10px 20px;border-radius:999px;font-size:14px;">See them all on piet.world</a></td></tr>`,
