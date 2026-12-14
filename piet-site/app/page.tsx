@@ -117,17 +117,22 @@ export default function Home() {
     setIsAdminMode(params.get("admin") === "true")
   }, [])
 
-  // Show the newsletter popup once per visitor (a few seconds after landing).
+  // Newsletter pop-up: shown a few seconds after arriving. If closed without subscribing it comes back
+  // after 30 days; once someone has subscribed it never shows again. Not shown in admin mode.
   useEffect(() => {
     if (typeof window === "undefined") return
-    let seen = false
-    try { seen = localStorage.getItem("piet-newsletter-seen") === "1" } catch { seen = false }
-    if (seen) return
+    if (new URLSearchParams(window.location.search).get("admin") === "true") return
+    let state = ""
+    try { state = localStorage.getItem("piet-newsletter") || "" } catch { state = "" }
+    if (state === "subscribed") return
+    const closedAt = Number(state.replace("closed:", "")) || 0
+    if (Date.now() - closedAt < 30 * 24 * 3600 * 1000) return
     const t = setTimeout(() => {
       setShowSubscribe(true)
-      try { localStorage.setItem("piet-newsletter-seen", "1") } catch {}
+      try { localStorage.setItem("piet-newsletter", `closed:${Date.now()}`) } catch {}
     }, 2500)
     return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Lock background scroll whenever a full-screen layer is open (fixes the
@@ -568,6 +573,7 @@ export default function Home() {
         body: JSON.stringify({ email }),
       })
       setSubscribeStatus(res.ok ? "success" : "error")
+      if (res.ok) { try { localStorage.setItem("piet-newsletter", "subscribed") } catch {} }
     } catch {
       setSubscribeStatus("error")
     }
@@ -996,14 +1002,14 @@ export default function Home() {
           <div className="w-full max-w-md rounded-2xl border border-white/10 bg-black p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-medium text-white">Monthly photo digest</h2>
-                <p className="mt-1 text-sm text-white/55">Once a month, a short email with the new photos I've added. No spam.</p>
+                <h2 className="text-lg font-medium text-white">Monthly update</h2>
+                <p className="mt-1 text-sm text-white/55">Once a month, a short email with the new photos I've added.</p>
               </div>
               <button type="button" onClick={() => setShowSubscribe(false)} className="text-sm text-white/50 hover:text-white/80">Close</button>
             </div>
             {subscribeStatus === "success" ? (
               <div className="rounded-xl border border-white/10 bg-white/5 px-4 py-6 text-center text-sm text-white/80">
-                You&apos;re subscribed. See you in your inbox.
+                You&apos;re subscribed
               </div>
             ) : (
               <div className="space-y-3">
