@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import Image from "next/image"
 import { isCountryLabel } from "@/lib/countries"
 import FloatingSphere from "@/FloatingSphere"
+import { makeThumbnail, uploadThumbnail } from "@/lib/thumbs"
 
 type PhotoRow = {
   id: string
@@ -82,6 +83,7 @@ export default function Home() {
   const [showContact, setShowContact] = useState(false)
   const [view, setView] = useState<"sphere" | "grid">("sphere")
   const [showFilters, setShowFilters] = useState(false)
+  const [thumbJob, setThumbJob] = useState({ running: false, done: 0, failed: 0, total: 0, message: "" })
   const [contactName, setContactName] = useState("")
   const [contactEmail, setContactEmail] = useState("")
   const [contactMessage, setContactMessage] = useState("")
@@ -336,6 +338,10 @@ export default function Home() {
         return
       }
 
+      // Make a smaller copy for the sphere and grid. If that fails, the photo still uploads.
+      let thumbUrl: string | null = null
+      try { thumbUrl = await uploadThumbnail(await makeThumbnail(selectedFile), selectedFile.name) } catch { thumbUrl = null }
+
       const typedLabels = labelInput.split(",").map((l) => l.trim().toLowerCase()).filter(Boolean)
       const labels = JSON.stringify(Array.from(new Set([...selectedUploadLabels, ...typedLabels])))
 
@@ -345,6 +351,7 @@ export default function Home() {
         body: JSON.stringify({
           title: titleInput.trim() || titleFromFileName(selectedFile.name),
           image_url: publicUrl,
+          thumb_url: thumbUrl,
           labels,
         }),
       })
@@ -384,10 +391,13 @@ export default function Home() {
         return
       }
 
+      let thumbUrl: string | null = null
+      try { thumbUrl = await uploadThumbnail(await makeThumbnail(file), file.name) } catch { thumbUrl = null }
+
       await fetch(`/api/photos/${activePhoto.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image_url: publicUrl }),
+        body: JSON.stringify({ image_url: publicUrl, thumb_url: thumbUrl }),
       })
 
       const rows = await loadPhotos()
@@ -400,6 +410,45 @@ export default function Home() {
       setIsReplacing(false)
       if (replaceInputRef.current) replaceInputRef.current.value = ""
     }
+  }
+
+  // Admin tool: makes thumbnails for every photo that does not have one yet, one by one, in this browser.
+  async function makeMissingThumbnails() {
+    const todo = photos.filter((p) => !p.thumb_url)
+    if (todo.length === 0) { setThumbJob({ running: false, done: 0, failed: 0, total: 0, message: "Every photo already has a thumbnail." }); return }
+    let done = 0
+    let failed = 0
+    let firstError = ""
+    setThumbJob({ running: true, done, failed, total: todo.length, message: "" })
+    for (const p of todo) {
+      try {
+        const blob = await makeThumbnail(p.image_url)
+        const url = await uploadThumbnail(blob, p.image_url.split("/").pop() || p.id)
+        const saved = await fetch(`/api/photos/${p.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ thumb_url: url }),
+        })
+        if (!saved.ok) throw new Error(`Saving failed (${saved.status})`)
+        done++
+      } catch (e) {
+        failed++
+        const msg = (e as Error)?.message || String(e)
+        if (msg === "CORS") {
+          // R2 is not letting the browser read the originals yet: no point trying the rest.
+          setThumbJob({ running: false, done, failed, total: todo.length, message: "CORS" })
+          await loadPhotos()
+          return
+        }
+        if (!firstError) firstError = `${p.title || p.id}: ${msg}`
+      }
+      setThumbJob({ running: true, done, failed, total: todo.length, message: "" })
+    }
+    await loadPhotos()
+    setThumbJob({
+      running: false, done, failed, total: todo.length,
+      message: failed === 0 ? `Done: ${done} thumbnails made.` : `${done} made, ${failed} failed. First problem: ${firstError}`,
+    })
   }
 
   async function submitContact() {
@@ -596,6 +645,25 @@ export default function Home() {
                 <p className="mt-1 text-sm text-white/65">Drag a photo into the upload area or choose one manually.</p>
               </div>
             </div>
+            <div className="mb-4 rounded-2xl border border-white/10 bg-black/30 p-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-sm text-white/75">
+                  Thumbnails: {photos.filter((p) => p.thumb_url).length} of {photos.length} photos have one.
+                </p>
+                <button type="button" onClick={makeMissingThumbnails} disabled={thumbJob.running}
+                  className="rounded-full bg-white px-4 py-1.5 text-sm text-black disabled:opacity-50">
+                  {thumbJob.running ? `Working… ${thumbJob.done + thumbJob.failed} / ${thumbJob.total}` : "Make missing thumbnails"}
+                </button>
+              </div>
+              {thumbJob.running && <p className="mt-2 text-xs text-white/50">Keep this tab open until it finishes.</p>}
+              {thumbJob.message === "CORS" ? (
+                <p className="mt-2 text-sm text-amber-200/90">
+                  R2 is not allowing this browser to read the original photos yet. In Cloudflare, open R2, your bucket, Settings, CORS policy, and allow GET from https://piet.world. Then press the button again.
+                </p>
+              ) : thumbJob.message ? (
+                <p className="mt-2 text-sm text-white/70">{thumbJob.message}</p>
+              ) : null}
+            </div>
             <div className="grid gap-4 md:grid-cols-[1.15fr_1fr]">
               <div className="rounded-2xl border border-white/10 bg-black/30 p-4">
                 <label className="mb-3 block text-sm text-white/70">1. Choose a photo</label>
@@ -685,7 +753,7 @@ export default function Home() {
                   <div className="h-full w-full bg-black/80 p-[2px] sm:p-[3px]">
                     <div className={`relative h-full w-full overflow-hidden ${roundingClass}`}>
                       <Image
-                        src={photo.image_url}
+                        src={photo.thumb_url || photo.image_url}
                         alt={photo.title}
                         fill
                         sizes={GRID_SIZES}
