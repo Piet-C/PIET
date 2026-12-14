@@ -194,6 +194,78 @@ export default function Home() {
     [allLabels]
   )
 
+  // Grid hover: the photo grows slowly out of its tile until the whole picture shows, not just the crop.
+  const peekRef = useRef<HTMLImageElement>(null)
+  const peekTimerRef = useRef<number | null>(null)
+  const peekTileRef = useRef<HTMLElement | null>(null)
+
+  function peekBox(r: { left: number; top: number; width: number; height: number }) {
+    return { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` }
+  }
+
+  function hidePeekNow() {
+    if (peekTimerRef.current) window.clearTimeout(peekTimerRef.current)
+    peekTileRef.current = null
+    const peek = peekRef.current
+    if (!peek) return
+    peek.getAnimations().forEach((a) => a.cancel())
+    peek.style.display = "none"
+  }
+
+  function startPeek(tile: HTMLElement) {
+    if (isTouchDevice || isShuffleAnimating) return
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const img = tile.querySelector("img")
+    const peek = peekRef.current
+    if (!img || !peek || !img.naturalWidth) return
+    if (peekTimerRef.current) window.clearTimeout(peekTimerRef.current)
+    peekTileRef.current = tile
+    peekTimerRef.current = window.setTimeout(() => {
+      if (peekTileRef.current !== tile) return
+      const r = tile.getBoundingClientRect()
+      const ratio = img.naturalWidth / img.naturalHeight
+      // About 1.6 times the tile's area, in the photo's own shape, never larger than the screen.
+      let w = Math.sqrt(r.width * r.height * 1.6 * ratio)
+      let h = w / ratio
+      const k = Math.min(1, (window.innerWidth * 0.9) / w, (window.innerHeight * 0.85) / h)
+      w *= k
+      h *= k
+      const left = Math.min(Math.max(r.left + r.width / 2 - w / 2, 12), window.innerWidth - w - 12)
+      const top = Math.min(Math.max(r.top + r.height / 2 - h / 2, 12), window.innerHeight - h - 12)
+      peek.src = img.currentSrc || img.src
+      peek.alt = img.alt
+      peek.getAnimations().forEach((a) => a.cancel())
+      peek.style.display = "block"
+      peek.animate(
+        [{ ...peekBox(r), borderRadius: "14px" }, { ...peekBox({ left, top, width: w, height: h }), borderRadius: "10px" }],
+        { duration: 900, easing: "cubic-bezier(.22,1,.36,1)", fill: "forwards" },
+      )
+    }, 150)
+  }
+
+  function endPeek() {
+    if (peekTimerRef.current) window.clearTimeout(peekTimerRef.current)
+    const tile = peekTileRef.current
+    peekTileRef.current = null
+    const peek = peekRef.current
+    if (!peek || !tile || peek.style.display !== "block") { if (peek) peek.style.display = "none"; return }
+    const now = peek.getBoundingClientRect()
+    peek.getAnimations().forEach((a) => a.cancel())
+    peek
+      .animate([{ ...peekBox(now) }, { ...peekBox(tile.getBoundingClientRect()), borderRadius: "14px" }], {
+        duration: 420, easing: "cubic-bezier(.22,1,.36,1)", fill: "forwards",
+      })
+      .finished.then(() => { if (!peekTileRef.current) peek.style.display = "none" })
+      .catch(() => {})
+  }
+
+  // Scrolling moves the tiles, so an enlarged photo would end up in the wrong place: put it away.
+  useEffect(() => {
+    const onScroll = () => { if (peekTileRef.current || peekRef.current?.style.display === "block") hidePeekNow() }
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [])
+
   // How many photos carry each label, shown next to every filter choice.
   const labelCounts = useMemo(() => {
     const counts: Record<string, number> = {}
@@ -747,9 +819,10 @@ export default function Home() {
             const rowSpan = isTouchDevice ? (isMobileHero ? 34 : isMobileTall ? 28 : isMobileWide ? 16 : 20) : (isDesktopWide ? 28 : isDesktopTall ? 40 : 24)
             const roundingClass = isMobileHero || isDesktopWide || isDesktopTall || isMobileTall ? "rounded-[20px]" : "rounded-[14px]"
             return (
-              <div key={photo.id} className={`relative overflow-hidden bg-black transition-all duration-500 ease-out ${roundingClass} ${colSpanClass} ${isShuffleAnimating ? "opacity-45" : "opacity-100"}`}
+              <div key={photo.id} onMouseEnter={(e) => startPeek(e.currentTarget)} onMouseLeave={endPeek}
+                className={`relative overflow-hidden bg-black transition-all duration-500 ease-out ${roundingClass} ${colSpanClass} ${isShuffleAnimating ? "opacity-45" : "opacity-100"}`}
                 style={{ gridRow: `span ${rowSpan} / span ${rowSpan}`, transform: isShuffleAnimating ? `translateY(${((index % 5) - 2) * 10}px) scale(0.96)` : "translateY(0px) scale(1)", transitionDelay: isShuffleAnimating ? `${(index % 8) * 18}ms` : "0ms" }}>
-                <button type="button" onClick={() => { setActivePhoto(photo); closeEditPanel() }} className="block h-full w-full overflow-hidden bg-black text-left">
+                <button type="button" onClick={() => { hidePeekNow(); setActivePhoto(photo); closeEditPanel() }} className="block h-full w-full overflow-hidden bg-black text-left">
                   <div className="h-full w-full bg-black/80 p-[2px] sm:p-[3px]">
                     <div className={`relative h-full w-full overflow-hidden ${roundingClass}`}>
                       <Image
@@ -769,6 +842,10 @@ export default function Home() {
           })}
         </div>
         )}
+        {/* The enlarged hover copy of a grid photo. It lets the mouse pass through to the grid. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img ref={peekRef} alt="" aria-hidden="true"
+          className="pointer-events-none fixed z-20 hidden object-cover shadow-[0_30px_80px_rgba(0,0,0,0.75)]" />
       </div>
 
       {activePhoto && (
