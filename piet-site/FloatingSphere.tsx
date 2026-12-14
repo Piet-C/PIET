@@ -151,6 +151,8 @@ export default function FloatingSphere({
   const prevActiveRef = useRef<string | null>(null)
   const lastShownRef = useRef<{ id: string; rect: DOMRect } | null>(null)
   const closedAtRef = useRef(0)
+  // The stand-in photo of an opening that is still waiting for the full-size original.
+  const openingRef = useRef<{ id: string; clone: HTMLImageElement; el: HTMLDivElement } | null>(null)
 
   useEffect(() => {
     onOpenRef.current = onOpen
@@ -165,8 +167,18 @@ export default function FloatingSphere({
     prevActiveRef.current = activeId
     if (!prev || activeId) return
     closedAtRef.current = performance.now()
-    const last = lastShownRef.current
+    const opening = openingRef.current
+    openingRef.current = null
+    let last = lastShownRef.current
     lastShownRef.current = null
+    if (opening) {
+      // Closed before the original had loaded: the stand-in is what is on screen, so fly that one back.
+      const rect = opening.clone.getBoundingClientRect()
+      opening.clone.getAnimations().forEach((a) => a.cancel())
+      opening.clone.remove()
+      opening.el.style.visibility = ""
+      last = { id: opening.id, rect }
+    }
     if (!last || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
     const it = itemsRef.current.get(last.id)
     if (!it || !it.visible) return
@@ -352,6 +364,9 @@ export default function FloatingSphere({
       const to = { left: (window.innerWidth - w) / 2, top: (window.innerHeight - h) / 2, width: w, height: h }
       const clone = makeClone(img.src)
       el.style.visibility = "hidden"
+      const opening = { id: p.id, clone, el }
+      openingRef.current = opening
+      const stillMine = () => openingRef.current === opening
       let real: HTMLImageElement | null = null
       const hideReal = () => {
         real = document.querySelector<HTMLImageElement>("[data-lightbox-img]")
@@ -363,20 +378,20 @@ export default function FloatingSphere({
           duration: 750, easing: "cubic-bezier(.16,1,.3,1)", fill: "forwards",
         })
         .finished.then(async () => {
+          if (!stillMine()) return // the viewer was closed during the flight; the close took care of it
           el.style.visibility = ""
-          const target = real ?? document.querySelector<HTMLImageElement>("[data-lightbox-img]")
-          if (target) {
-            if (!target.complete) {
-              await new Promise<void>((resolve) => {
-                target.addEventListener("load", () => resolve(), { once: true })
-                target.addEventListener("error", () => resolve(), { once: true })
-                setTimeout(resolve, 8000)
-              })
-            }
-            target.style.opacity = ""
+          // Wait until the original is ready, but stop at once if the viewer is closed or moves to another photo.
+          const started = performance.now()
+          while (stillMine() && activeIdRef.current === p.id && performance.now() - started < 8000) {
+            const target = document.querySelector<HTMLImageElement>("[data-lightbox-img]")
+            if (!target || (target.complete && target.naturalWidth > 0)) break
+            await new Promise((r) => setTimeout(r, 80))
           }
-          await clone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: "forwards" }).finished
-          clone.remove()
+          const target = document.querySelector<HTMLImageElement>("[data-lightbox-img]")
+          if (target) target.style.opacity = ""
+          if (!stillMine()) return
+          openingRef.current = null
+          clone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: "forwards" }).finished.then(() => clone.remove())
         })
     }
 
